@@ -1,14 +1,26 @@
 import React from 'react';
-import { BookOpen, Cpu, GraduationCap, Loader2, RefreshCw } from 'lucide-react';
+import {
+  AlertCircle,
+  BookOpen,
+  CheckCircle2,
+  Cpu,
+  GraduationCap,
+  Layers,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
 import { TEACHING_PRESETS, type TeachingPreset } from '../data/teachingCases';
+import { LAYOUT_OPTIONS } from '../lib/layoutLabels';
 import type { EngineStatus } from '../lib/pyodideClient';
 import type {
   AnalysisResult,
+  CombinedAnalysisResult,
+  EcgPhotoSlot,
   InspectOptions,
-  InspectResult,
   LeadOrder,
   RotateOption,
 } from '../types/ecg';
+import { MultiPhotoSummary } from './MultiPhotoSummary';
 import { ResultsDashboard } from './ResultsDashboard';
 import { RowReviewCanvas } from './RowReviewCanvas';
 
@@ -22,15 +34,23 @@ interface AnalyzerTabProps {
   onChangeOrderOpt: (v: LeadOrder) => void;
   onPreloadEngine: () => void;
   busyPhase: 'inspect' | 'run' | null;
+  busyMessage: string | null;
   errorMsg: string | null;
-  inspectResult: InspectResult | null;
-  analysisResult: AnalysisResult | null;
+  photos: EcgPhotoSlot[];
+  activeReviewPhotoId: string | null;
+  activeResultView: 'combined' | string;
+  combinedAnalysis: CombinedAnalysisResult | null;
+  activeTracePhotoId: string | null;
   activePreset: TeachingPreset | null;
+  presetResult: AnalysisResult | null;
   classroomQuizMode: boolean;
   onToggleClassroomQuiz: () => void;
   onSelectPreset: (preset: TeachingPreset) => void;
+  onSelectResultView: (view: 'combined' | string) => void;
+  onSelectTracePhoto: (photoId: string) => void;
+  onInspectPhoto: (photoId: string) => void;
   onRelayout: (opts: InspectOptions) => void;
-  onAnalyze: (opts: InspectOptions) => void;
+  onAnalyzeReviewed: (opts: InspectOptions) => void;
   onCancel: () => void;
   onJumpToHeart: () => void;
   onJumpToBeats: () => void;
@@ -46,15 +66,23 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
   onChangeOrderOpt,
   onPreloadEngine,
   busyPhase,
+  busyMessage,
   errorMsg,
-  inspectResult,
-  analysisResult,
+  photos,
+  activeReviewPhotoId,
+  activeResultView,
+  combinedAnalysis,
+  activeTracePhotoId,
   activePreset,
+  presetResult,
   classroomQuizMode,
   onToggleClassroomQuiz,
   onSelectPreset,
+  onSelectResultView,
+  onSelectTracePhoto,
+  onInspectPhoto,
   onRelayout,
-  onAnalyze,
+  onAnalyzeReviewed,
   onCancel,
   onJumpToHeart,
   onJumpToBeats,
@@ -63,6 +91,32 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
     engineStatus.phase === 'pyodide' ||
     engineStatus.phase === 'packages' ||
     engineStatus.phase === 'modules';
+
+  const reviewSlot = activeReviewPhotoId
+    ? photos.find((p) => p.id === activeReviewPhotoId) || null
+    : null;
+
+  const donePhotos = photos.filter((p) => p.status === 'done' && p.analysisResult?.ok);
+  const showResultSwitcher =
+    !activePreset && (photos.length > 1 ? photos.some((p) => p.status === 'done' || p.status === 'error') : false);
+
+  const selectedIndividualSlot =
+    activeResultView !== 'combined'
+      ? photos.find((p) => p.id === activeResultView) || donePhotos[0] || null
+      : donePhotos.length === 1
+        ? donePhotos[0]
+        : null;
+
+  const showingCombined =
+    !activePreset && activeResultView === 'combined' && combinedAnalysis !== null;
+
+  const displayedResult: AnalysisResult | null = activePreset
+    ? presetResult
+    : showingCombined
+      ? combinedAnalysis.result
+      : selectedIndividualSlot?.analysisResult?.ok
+        ? selectedIndividualSlot.analysisResult
+        : null;
 
   return (
     <div className="tab-stack">
@@ -75,7 +129,7 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
               דוגמאות מוכנות לשיעור ולהדגמה מיידית
             </h3>
             <p className="muted">
-              פתחו מקרה לימודי בלחיצה אחת כדי להדגים בכיתה קריאת מרווחים, קריטריוני הולכה, סנכרון לב 3D והשוואת פעימות — או העלו צילום אק״ג אמיתי למעלה.
+              פתחו מקרה לימודי בלחיצה אחת כדי להדגים בכיתה קריאת מרווחים, קריטריוני הולכה, סנכרון לב 3D והשוואת פעימות — או העלו עד 4 צילומי אק״ג של מטופל למעלה.
             </p>
           </div>
         </div>
@@ -101,13 +155,13 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
         </div>
       </div>
 
-      {/* Engine & Pre-scan Options for Uploaded Photos */}
+      {/* Engine & Default Pre-scan Options for Uploaded Photos */}
       <div className="card">
         <div className="card-header-row">
           <div>
-            <h2>ניתוח תרשים אק״ג מצילום</h2>
+            <h2>ניתוח תרשים אק״ג מצילום (עד 4 תמונות למטופל)</h2>
             <p className="muted">
-              עיבוד מקומי מלא במכשיר (OpenCV + SciPy ב־WebAssembly) עם עריכת שורות אינטראקטיבית לדיוק בהדגמה.
+              עיבוד מקומי מלא במכשיר (OpenCV + SciPy ב־WebAssembly) עם עריכת שורות אינטראקטיבית ואיחוד חכם של עד 4 צילומים ל־12 לידים.
             </p>
           </div>
           <div className="engine-pill-wrap">
@@ -152,15 +206,11 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
           <label className="field-inline">
             <span>פריסת ברירת מחדל</span>
             <select value={layoutOpt} onChange={(e) => onChangeLayoutOpt(e.target.value)}>
-              <option value="">זיהוי אוטומטי</option>
-              <option value="3x4">3x4</option>
-              <option value="3x4+1">3x4+1</option>
-              <option value="6x2">6x2</option>
-              <option value="6x2+1">6x2+1</option>
-              <option value="6x1">6x1 (גפיים)</option>
-              <option value="6x1V">6x1V (חזה)</option>
-              <option value="12x1">12x1</option>
-              <option value="12x1+1">12x1+1</option>
+              {LAYOUT_OPTIONS.map((opt) => (
+                <option key={opt.value || 'auto'} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -196,9 +246,10 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
         <div className="card busy-card">
           <Loader2 size={18} className="spin-icon" />
           <span>
-            {busyPhase === 'inspect'
-              ? 'קורא את גאומטריית הדף ומאתר שורות…'
-              : 'מריץ דיגיטציה, מדידות והערכת הולכה על המכשיר…'}
+            {busyMessage ||
+              (busyPhase === 'inspect'
+                ? 'קורא את גאומטריית הדף ומאתר שורות…'
+                : 'מריץ דיגיטציה, מדידות והערכת הולכה על המכשיר…')}
           </span>
           <button type="button" className="btn ghost sm push-end" onClick={onCancel}>
             עצירת הבדיקה
@@ -214,20 +265,100 @@ export const AnalyzerTab: React.FC<AnalyzerTabProps> = ({
         </div>
       )}
 
-      {/* Interactive Row Review Editor */}
-      {inspectResult && inspectResult.preview && (
+      {/* Interactive Row Review Editor for the selected photo */}
+      {reviewSlot?.inspectResult?.preview && (
         <RowReviewCanvas
-          data={inspectResult}
+          data={reviewSlot.inspectResult}
           disabled={busyPhase !== null}
+          photoLabel={
+            photos.length > 1
+              ? `תמונה ${reviewSlot.index} · ${reviewSlot.name}`
+              : undefined
+          }
           onRelayout={onRelayout}
-          onAnalyze={onAnalyze}
+          onAnalyze={onAnalyzeReviewed}
         />
       )}
 
-      {/* Full Results Dashboard */}
-      {analysisResult && analysisResult.ok && (
+      {/* Result View Switcher for Multi-Photo Analysis */}
+      {showResultSwitcher && (
+        <div className="card result-switcher-card">
+          <div className="result-switcher-row" role="tablist" aria-label="מעבר בין תמונה מאוחדת לתמונות בודדות">
+            {combinedAnalysis && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeResultView === 'combined'}
+                className={`view-pill ${activeResultView === 'combined' ? 'active combined' : ''}`}
+                onClick={() => onSelectResultView('combined')}
+              >
+                <Layers size={15} />
+                תמונה מאוחדת ({combinedAnalysis.photoCount} תמונות · {combinedAnalysis.totalLeadsCovered}/12 לידים)
+              </button>
+            )}
+
+            {photos.map((slot) => {
+              const isSelected = activeResultView === slot.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`view-pill ${isSelected ? 'active' : ''} status-${slot.status}`}
+                  onClick={() => onSelectResultView(slot.id)}
+                >
+                  {slot.status === 'done' && <CheckCircle2 size={14} />}
+                  {slot.status === 'error' && <AlertCircle size={14} />}
+                  תמונה {slot.index}
+                  {slot.analysisResult?.meta?.layout
+                    ? ` (${slot.analysisResult.meta.layout})`
+                    : ''}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Combined Multi-Photo Synthesis Banner & Comparison Table */}
+      {showingCombined && combinedAnalysis && (
+        <MultiPhotoSummary
+          combined={combinedAnalysis}
+          photos={photos}
+          activeTracePhotoId={activeTracePhotoId}
+          onSelectPhotoResult={(photoId) => onSelectResultView(photoId)}
+          onSelectTracePhoto={onSelectTracePhoto}
+        />
+      )}
+
+      {/* Selected individual photo error card with quick recovery */}
+      {!activePreset &&
+        !showingCombined &&
+        selectedIndividualSlot &&
+        selectedIndividualSlot.status === 'error' && (
+          <div className="error-box">
+            <b>תמונה {selectedIndividualSlot.index} ({selectedIndividualSlot.name}) לא נותחה:</b>
+            <div style={{ marginTop: 4 }}>
+              {selectedIndividualSlot.errorMsg || 'לא ניתן לקרוא את התרשים אוטומטית.'}
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn secondary sm"
+                disabled={busyPhase !== null}
+                onClick={() => onInspectPhoto(selectedIndividualSlot.id)}
+              >
+                פתח בדיקת שורות ותקן ידנית
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* Full Results Dashboard (Combined OR Individual Photo OR Teaching Preset) */}
+      {displayedResult && displayedResult.ok && (
         <ResultsDashboard
-          result={analysisResult}
+          result={displayedResult}
           teachingGoal={activePreset?.teachingGoal}
           quizHidden={classroomQuizMode}
           onToggleQuizHidden={onToggleClassroomQuiz}

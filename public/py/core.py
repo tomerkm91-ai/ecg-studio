@@ -223,6 +223,21 @@ def layouts():
     return out
 
 
+def _compact_lead_features(features):
+    """Round lead_features floats for compact transport into multi-photo fusion."""
+    if not isinstance(features, dict):
+        return {}
+    out = {}
+    for lead, feat in features.items():
+        if not isinstance(feat, dict):
+            continue
+        out[lead] = {
+            k: (round(float(v), 3) if isinstance(v, float) else v)
+            for k, v in feat.items()
+        }
+    return out
+
+
 def run(img_bytes, layout=None, rotate="auto", lead_order="standard", rows=None):
     img = _decode(img_bytes)
     kw = {"rotate": rotate, "lead_order": lead_order}
@@ -234,7 +249,7 @@ def run(img_bytes, layout=None, rotate="auto", lead_order="standard", rows=None)
     st = measure.detect(d)
     res = measure.measure(d)
     cond = conduction.assess(d, st["qb"], res)
-    cond.pop("lead_features", None)          # kept server-side; too much for the page
+    cond["lead_features"] = _compact_lead_features(cond.get("lead_features"))
     d["meta"].pop("page_w", None)
     d["meta"].pop("page_h", None)
     return {"ok": True, "meta": d["meta"], "measurements": res,

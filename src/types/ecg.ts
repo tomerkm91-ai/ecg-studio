@@ -8,6 +8,8 @@ export interface LayoutSpec {
   labels: Record<string, string[]>;
 }
 
+export const MAX_ECG_PHOTOS = 4;
+
 export interface EcgMeta {
   layout?: string;
   lead_order?: LeadOrder;
@@ -25,6 +27,7 @@ export interface EcgMeta {
   duration_s?: number;
   extra_row?: string | null;
   gain_note?: string | null;
+  leads_present?: string[];
 }
 
 export interface InspectResult {
@@ -53,6 +56,23 @@ export interface ConductionCriterion {
   detail: string;
 }
 
+export interface LeadConductionFeature {
+  dur_ms: number;
+  pp_mv: number;
+  net_mv: number;
+  q_ms: number;
+  q_mv: number;
+  r_peak_ms: number;
+  r_last_ms: number;
+  s_mv: number;
+  s_ms: number;
+  terminal_mv: number;
+  terminal_positive: boolean;
+  qs_or_rs: boolean;
+  notches: number;
+  beats: number;
+}
+
 export type VerdictKey =
   | 'lbbb'
   | 'rbbb'
@@ -75,6 +95,7 @@ export interface ConductionResult {
   lbbb_pattern?: boolean;
   rbbb_pattern?: boolean;
   fascicular?: { name: string | null; note: string } | null;
+  lead_features?: Record<string, LeadConductionFeature>;
 }
 
 export interface EcgMeasurements {
@@ -134,6 +155,71 @@ export interface AnalysisResult {
   trace?: TracePayload;
   disclaimer?: string;
   elapsedSec?: number;
+}
+
+export type EcgPhotoStatus = 'idle' | 'inspecting' | 'inspected' | 'running' | 'done' | 'error';
+
+export interface EcgPhotoSlot {
+  id: string;
+  index: number; // 1-based display number (1..4)
+  file: File;
+  name: string;
+  sizeBytes: number;
+  previewUrl: string | null;
+  layoutOpt: string;
+  rotateOpt: RotateOption;
+  orderOpt: LeadOrder;
+  customRows: number[] | null;
+  status: EcgPhotoStatus;
+  errorMsg: string | null;
+  inspectResult: InspectResult | null;
+  analysisResult: AnalysisResult | null;
+}
+
+export interface LeadCoverageEntry {
+  lead: string;
+  group: 'limb' | 'chest';
+  sources: number[]; // 1-based photo indices that provided a clean reading
+  unusableIn: number[]; // 1-based photo indices where the lead was flagged unusable
+}
+
+export interface MetricDiscrepancy {
+  metric: string;
+  label: string;
+  spread: number;
+  unit: string;
+  values: Array<{ photoIndex: number; value: number }>;
+  message: string;
+}
+
+export interface PerPhotoSummaryRow {
+  photoId: string;
+  photoIndex: number;
+  name: string;
+  layout: string;
+  weight: number;
+  leadsRead: number;
+  hrBpm?: number;
+  prMs?: number;
+  qrsMs?: number;
+  qtcBazettMs?: number;
+  axisDeg?: number;
+  verdictKey?: VerdictKey;
+  verdictText?: string;
+}
+
+export interface CombinedAnalysisResult {
+  result: AnalysisResult;
+  photoCount: number;
+  totalLeadsCovered: number;
+  limbLeadsCovered: number;
+  chestLeadsCovered: number;
+  coverage: LeadCoverageEntry[];
+  discrepancies: MetricDiscrepancy[];
+  perPhoto: PerPhotoSummaryRow[];
+  bestTracePhotoId: string | null;
+  bestTracePhotoIndex: number | null;
+  qrsAgreementNarrowed: boolean;
 }
 
 export interface ActiveBeatSync {
