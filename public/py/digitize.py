@@ -42,12 +42,17 @@ LAYOUTS = {
     "3x4":    dict(rows=3,  cols=4, extra=None),
     "3x4+1":  dict(rows=3,  cols=4, extra="rhythm"),
     # half a 6x2 page: one photo that caught only the limb column, or only the chest one
-    "6x1":    dict(rows=6, cols=1, extra=None, half="limb"),
-    "6x1V":   dict(rows=6, cols=1, extra=None, half="chest"),
-    "6x2":    dict(rows=6,  cols=2, extra=None),
-    "6x2+1":  dict(rows=6,  cols=2, extra="rhythm"),
-    "12x1":   dict(rows=12, cols=1, extra=None),
-    "12x1+1": dict(rows=12, cols=1, extra="compressed"),
+    "6x1":      dict(rows=6, cols=1, extra=None, half="limb"),
+    "6x1V":     dict(rows=6, cols=1, extra=None, half="chest"),
+    # 3-lead strips / quadrants (each covers one of the four 3-lead groups of a 12-lead ECG)
+    "3x1-limb": dict(rows=3, cols=1, extra=None, group="limb1"),
+    "3x1-aug":  dict(rows=3, cols=1, extra=None, group="limb2"),
+    "3x1-v13":  dict(rows=3, cols=1, extra=None, group="chest1"),
+    "3x1-v46":  dict(rows=3, cols=1, extra=None, group="chest2"),
+    "6x2":      dict(rows=6,  cols=2, extra=None),
+    "6x2+1":    dict(rows=6,  cols=2, extra="rhythm"),
+    "12x1":     dict(rows=12, cols=1, extra=None),
+    "12x1+1":   dict(rows=12, cols=1, extra="compressed"),
 }
 ROWS_TO_LAYOUT = {3: "3x4", 4: "3x4+1", 6: "6x2", 7: "6x2+1", 12: "12x1", 13: "12x1+1"}
 
@@ -71,6 +76,15 @@ def lead_grid(name, order="standard"):
         return [[k] for k in limb]
     if half == "chest":
         return [[k] for k in CHEST]
+    group = spec.get("group")
+    if group == "limb1":
+        return [[k] for k in limb[:3]]
+    if group == "limb2":
+        return [[k] for k in limb[3:]]
+    if group == "chest1":
+        return [[k] for k in CHEST[:3]]
+    if group == "chest2":
+        return [[k] for k in CHEST[3:]]
     return [[k] for k in limb + CHEST]        # 12x1: one lead per row, full duration
 
 
@@ -672,8 +686,8 @@ def _digitize_one(img, rot_deg, layout, lead_order, rows=None):
     if not ppm or ppm <= 0:
         raise DigitizeError("לא ניתן לקבוע קנה מידה: אין רשת מילימטרית ואין פולס כיול")
     # A full printout is 150-450 mm wide. When the caller named the layout they may well
-    # have cropped to half a page on purpose, so only the absurd values are refused then.
-    w_lo, w_hi = (60.0, 600.0) if not auto else (150.0, 450.0)
+    # have cropped to half a page or a 3-lead strip on purpose, so only absurd values are refused.
+    w_lo, w_hi = (45.0, 600.0) if not auto else (150.0, 450.0)
     if not (w_lo <= W / ppm <= w_hi):
         raise DigitizeError(
             f"קנה מידה לא סביר: {ppm:.2f} px/mm נותן רוחב דף של {W/ppm:.0f} mm "
@@ -787,7 +801,8 @@ def _digitize_one(img, rot_deg, layout, lead_order, rows=None):
                 pulse_side=pulse_side,
                 row_y=[int(r) for r in base_rows], row_bounds=[int(b) for b in bounds],
                 duration_s=round(float(dur), 2), page_h=int(H), page_w=int(W),
-                extra_row=spec["extra"], gain_note=gain_note)
+                extra_row=spec["extra"], gain_note=gain_note,
+                leads_present=list(leads.keys()))
     return dict(leads=leads, rhythm=rhythm, fs=FS, offsets=offsets, meta=meta,
                 _rows=len(leads), _page=img)
 

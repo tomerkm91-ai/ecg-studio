@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play, RotateCcw, Trash2 } from 'lucide-react';
+import { formatLayoutLabel } from '../lib/layoutLabels';
 import type { InspectOptions, InspectResult, LeadOrder } from '../types/ecg';
 
 interface RowReviewCanvasProps {
   data: InspectResult;
   disabled: boolean;
+  photoLabel?: string;
   onRelayout: (opts: InspectOptions) => void;
   onAnalyze: (opts: InspectOptions) => void;
 }
@@ -14,6 +16,7 @@ const MAX_AUTO_SHOWN = 14;
 export const RowReviewCanvas: React.FC<RowReviewCanvasProps> = ({
   data,
   disabled,
+  photoLabel,
   onRelayout,
   onAnalyze,
 }) => {
@@ -220,7 +223,10 @@ export const RowReviewCanvas: React.FC<RowReviewCanvasProps> = ({
   return (
     <div className={`card review-card ${disabled ? 'is-disabled' : ''}`}>
       <div className="review-head">
-        <h3>בדיקת שורות התרשים לפני הניתוח</h3>
+        <h3>
+          בדיקת שורות התרשים לפני הניתוח
+          {photoLabel && <span className="review-photo-tag">{photoLabel}</span>}
+        </h3>
         <p className="muted">
           גררו קו כדי להזיז אותו, הקישו על אזור פנוי כדי להוסיף שורה, או בחרו קו ולחצו ״מחק״.
           חשוב שיהיה <b>קו אחד על כל עקומה בסדר הנכון</b>.
@@ -264,7 +270,7 @@ export const RowReviewCanvas: React.FC<RowReviewCanvasProps> = ({
             <option value="">אוטומטי</option>
             {Object.keys(layouts).map((k) => (
               <option key={k} value={k}>
-                {k} ({layouts[k].n_rows} שורות)
+                {formatLayoutLabel(k)} ({layouts[k].n_rows} שורות)
               </option>
             ))}
           </select>

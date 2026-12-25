@@ -172,8 +172,8 @@ export class PyodideEcgClient {
     return this.call<InspectResult>('inspect', options, bytes);
   }
 
-  run(options: InspectOptions): Promise<AnalysisResult> {
-    return this.call<AnalysisResult>('run', options);
+  run(options: InspectOptions, bytes?: ArrayBuffer): Promise<AnalysisResult> {
+    return this.call<AnalysisResult>('run', options, bytes);
   }
 }
 
